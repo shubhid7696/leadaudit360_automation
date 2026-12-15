@@ -63,45 +63,45 @@ MESSAGES=$(jq -n \
   --argjson inprog "$IN_PROGRESS" --argjson overdue "$OVERDUE" --argjson blocked "$BLOCKED" --argjson done "$DONE_TODAY" \
   --argjson accounts "$JIRA_ACCOUNT_MAP" \
   --arg base "$BASE" --arg project "$PROJECT" --arg today "$TODAY" --arg label "$LABEL" '
-  def clip($s; $n): if ($s | length) > $n then $s[0:($n-1)] + "â¦" else $s end;
+  def clip($s; $n): if ($s | length) > $n then $s[0:($n-1)] + "…" else $s end;
   def count: length | tostring;
   def link: "[" + .key + "](" + $base + "/browse/" + .key + ")";
   def late: if .due == null then ""
     else ((((now | floor) - ((.due + "T00:00:00Z") | fromdateiso8601)) / 86400) | floor) as $d
-    | " Â· due " + .due + (if $d > 0 then " (" + ($d | tostring) + "d late)" else "" end)
+    | " · due " + .due + (if $d > 0 then " (" + ($d | tostring) + "d late)" else "" end)
     end;
   def fit($rows; $limit):
     (reduce $rows[] as $r ({out: [], len: 0, more: 0};
       if (.len + ($r | length) + 1) <= $limit
       then (.out += [$r] | .len += (($r | length) + 1))
       else .more += 1 end)) as $a
-    | ($a.out | join("\n")) + (if $a.more > 0 then "\nâ¦ +" + ($a.more | tostring) + " more" else "" end);
+    | ($a.out | join("\n")) + (if $a.more > 0 then "\n… +" + ($a.more | tostring) + " more" else "" end);
 
   def person($name; $d; $p; $o; $b; $named):
     def section($title; $list; $due):
       if ($list | length) == 0 then empty
       else {name: ($title + " (" + ($list | count) + ")"), inline: false,
-        value: fit($list | map("â¢ " + link + " " + clip(.summary; 58)
-          + (if $named then " Â· " + .assignee else "" end)
+        value: fit($list | map("• " + link + " " + clip(.summary; 58)
+          + (if $named then " · " + .assignee else "" end)
           + (if $due then late else "" end)); 1000)} end;
     {username: "Audit360 Jira Digest",
       embeds: [{
-        title: ($name + " â " + $label + " Â· " + $today),
+        title: ($name + " — " + $label + " · " + $today),
         url: ($base + "/jira/software/projects/" + $project + "/boards"),
-        description: ("**" + ($p | count) + "** in progress Â· **" + ($o | count) + "** overdue Â· **"
+        description: ("**" + ($p | count) + "** in progress · **" + ($o | count) + "** overdue · **"
           + ($b | count) + "** blocked"
-          + (if $label == "End of day" then " Â· **" + ($d | count) + "** ready to test/done today" else "" end)),
+          + (if $label == "End of day" then " · **" + ($d | count) + "** ready to test/done today" else "" end)),
         color: (if (($o | length) + ($b | length)) > 0 then 15158332 else 3066993 end),
-        fields: [ section("â Ready to TEST / Done today"; $d; false),
-                  section("ð In Progress"; $p; true),
-                  section("â° Overdue"; $o; true),
-                  section("ð§ Blocked"; $b; true) ]}]};
+        fields: [ section("✅ Ready to TEST / Done today"; $d; false),
+                  section("🔄 In Progress"; $p; true),
+                  section("⏰ Overdue"; $o; true),
+                  section("🚧 Blocked"; $b; true) ]}]};
 
   ($accounts | to_entries) as $members
   | [ $members[] | .key as $login | .value as $id
       | def mine: map(select(.account == $id));
       (($inprog + $overdue + $blocked + $done | mine | .[0].assignee) // $login) as $name
-      | person("ð¤ " + $name; ($done | mine); ($inprog | mine); ($overdue | mine); ($blocked | mine); false) ]
+      | person("👤 " + $name; ($done | mine); ($inprog | mine); ($overdue | mine); ($blocked | mine); false) ]
   | def others: map(select(.account as $a | [$members[].value] | index($a) | not));
   . + (if ($inprog + $overdue + $blocked + $done | others | length) == 0 and ($members | length) > 0 then []
        else [person("Audit360"; ($done | others); ($inprog | others);
